@@ -23,7 +23,7 @@ body { padding-left:0; }
 .os-workspace > header { position:relative; top:auto; margin:0; }
 .os-workspace > header .nav { max-width:none; padding:0 34px; }
 .os-content > footer { max-width:calc(100% - 68px); }
-#inicio, #frete, #atendimento, #contato { scroll-margin-top:84px; }
+#inicio, #frete, #contato { scroll-margin-top:84px; }
 @media (max-width:720px) {
   .os-sidebar { left:12px; top:auto; bottom:14px; transform:none; }
   .menu-toggle { width:46px; height:46px; }
