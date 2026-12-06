@@ -227,7 +227,7 @@
     row.setAttribute('data-key', key);
     row.innerHTML =
       '<div class="addr-field">' +
-        '<label>Parada adicional</label>' +
+        '<label>Parada intermediária</label>' +
         '<div class="addr-input-wrap" id="' + key + '-wrap">' +
           '<input type="text" placeholder="Rua, número e cidade" autocomplete="off">' +
           '<div class="addr-suggestions"></div>' +
@@ -235,15 +235,24 @@
       '</div>' +
       '<button type="button" class="btn-remove-stop" aria-label="Remover parada">×</button>';
     stopsContainer.appendChild(row);
+    refreshStopLabels();
 
     setupAutocomplete(row.querySelector('input[type=text]'), row.querySelector('.addr-suggestions'), row.querySelector('.addr-input-wrap'), key);
 
     row.querySelector('.btn-remove-stop').addEventListener('click', function(){
       delete locations[key];
       row.remove();
+      refreshStopLabels();
     });
   }
   btnAddStop.addEventListener('click', addStopRow);
+
+  function refreshStopLabels(){
+    Array.prototype.forEach.call(stopsContainer.querySelectorAll('.stop-row'), function(row, i){
+      var label = row.querySelector('.addr-field label');
+      if(label) label.textContent = 'Parada intermediária ' + (i + 1);
+    });
+  }
 
   function getStopKeys(){
     return Array.prototype.map.call(stopsContainer.querySelectorAll('.stop-row'), function(row){
@@ -307,9 +316,18 @@
     resultTotal.textContent = fmt(total);
     resultEl.classList.add('show');
 
-    var stopLines = stopKeys.map(function(k, i){ return 'Parada ' + (i+1) + ': ' + (locations[k] ? locations[k].text : 'Intermediária') + '\n'; }).join('');
     var origText = locations.origem ? locations.origem.text : document.getElementById('origem').value;
     var destText = locations.destino ? locations.destino.text : document.getElementById('destino').value;
+    function normalizeAddress(value){
+      return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/gi, ' ').trim().toLowerCase();
+    }
+    var returnToOrigin = normalizeAddress(origText) === normalizeAddress(destText);
+    var routeSteps = [{ label: 'Coleta', address: origText }];
+    stopKeys.forEach(function(k, i){
+      routeSteps.push({ label: 'Parada ' + (i + 1), address: locations[k] ? locations[k].text : 'Intermediária' });
+    });
+    routeSteps.push({ label: returnToOrigin ? 'Retorno à origem' : 'Entrega final', address: destText });
+    var routeLines = routeSteps.map(function(step, i){ return (i + 1) + '. ' + step.label + ': ' + step.address + '\n'; }).join('');
 
     var payNote = getPaymentNoteText(payMethod);
     var msg = "*RDGLOGEXPRESS — SOLICITAÇÃO DE FRETE*\n\n" +
@@ -319,10 +337,8 @@
       "Pagamento: " + payMethod + "\n" +
       "Urgência: " + (urgenteCb.checked ? "Sim" : "Não") + "\n" +
       "Agendamento: " + (agendadaCb.checked ? "Sim" : "Não") + "\n\n" +
-      "*ROTA*\n" +
-      "Coleta: " + origText + "\n" +
-      stopLines +
-      "Entrega: " + destText + "\n" +
+      "*SEQUÊNCIA DA ROTA*\n" +
+      routeLines +
       "Distância calculada pela rota: " + km.toFixed(2).replace('.',',') + " km\n" +
       (currentMode === "moto" && peso > 0 ? "Peso: " + peso + " kg\n" : "") +
       "\n*VALORES*\n" +
@@ -339,7 +355,8 @@
       paymentNote: payNote,
       origin: origText,
       destination: destText,
-      stops: stopKeys.map(function(k, i){ return (i + 1) + '. ' + (locations[k] ? locations[k].text : 'Intermediária'); }),
+      stops: stopKeys.map(function(k){ return locations[k] ? locations[k].text : 'Intermediária'; }),
+      returnToOrigin: returnToOrigin,
       distance: km.toFixed(2).replace('.', ',') + ' km',
       weight: currentMode === 'moto' ? (peso > 0 ? peso + ' kg' : 'Não informado') : 'Não aplicável para carro',
       urgent: urgenteCb.checked ? 'Sim' : 'Não',
@@ -428,12 +445,19 @@
   function openQuotePrint(){
     var q = window.rdgQuote;
     if(!q){ return; }
-    var stops = q.stops.length ? q.stops.map(function(s){ return '<li>' + escapeQuote(s) + '</li>'; }).join('') : '<li>Nenhuma</li>';
+    var routeSteps = [{ label: 'Coleta', address: q.origin, kind: 'start' }];
+    q.stops.forEach(function(address, i){
+      routeSteps.push({ label: 'Parada intermediária ' + (i + 1), address: address, kind: 'stop' });
+    });
+    routeSteps.push({ label: q.returnToOrigin ? 'Retorno ao endereço de coleta' : 'Entrega final', address: q.destination, kind: 'finish' });
+    var routeHtml = routeSteps.map(function(step, i){
+      return '<li class="route-step ' + step.kind + '"><span class="step-marker">' + (i + 1) + '</span><div><div class="step-kind">' + escapeQuote(step.label) + '</div><div class="step-address">' + escapeQuote(step.address) + '</div></div></li>';
+    }).join('');
     var printWindow = window.open('', '_blank', 'width=900,height=1000');
     if(!printWindow){ alert('Permita pop-ups para gerar o formulário em PDF.'); return; }
     printWindow.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Ordem de Serviço ${escapeQuote(q.number)} — RODRIGO MOTOBOY</title><style>
-      @page{size:A4;margin:14mm}*{box-sizing:border-box}body{margin:0;background:#f5f8fa;color:#19354e;font:14px Arial,sans-serif}main{max-width:800px;margin:auto;background:#fff;padding:34px;border:1px solid #d7e2e9;border-radius:14px}.head{display:flex;justify-content:space-between;gap:20px;border-bottom:4px solid #efb33f;padding-bottom:16px}.brand{font-size:24px;font-weight:800}.brand b{color:#112c46}.tag{font-size:11px;color:#1c4364;border-left:3px solid #17875f;padding-left:8px;font-weight:700;letter-spacing:1px;text-transform:uppercase;text-align:right}.muted{color:#5e7386;font-size:12px}.section{margin-top:18px;border:1px solid #d7e2e9;border-radius:10px;padding:15px}.section h2{margin:0 0 12px;color:#1c4364;font-size:12px;text-transform:uppercase;letter-spacing:1px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field strong{display:block;font-size:11px;color:#5e7386;text-transform:uppercase;margin-bottom:4px}.route{display:grid;grid-template-columns:1fr 1fr;gap:16px}.route strong{display:block;color:#5e7386;font-size:11px;text-transform:uppercase;margin-bottom:5px}.summary{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}.money{background:#fff8e8;border-color:#efb33f}.total{font-size:24px;color:#112c46;font-weight:800}.footer{margin-top:22px;padding-top:12px;border-top:1px solid #d7e2e9;text-align:center;color:#17875f;font-weight:700;font-size:12px}ul{margin:6px 0 0;padding-left:18px}@media print{body{background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}main{border:0;padding:0}}
-    </style></head><body><main><div class="head"><div><div class="brand"><b>RODRIGO</b> MOTOBOY</div><div class="muted">MOTO-FRETE E ENTREGAS RÁPIDAS</div></div><div><div class="tag">ORDEM DE SERVIÇO</div><div class="muted">${escapeQuote(q.number)}<br>Emissão: ${escapeQuote(q.date)}</div></div></div><div class="section"><h2>Dados do serviço</h2><div class="grid"><div class="field"><strong>Veículo</strong>${escapeQuote(q.vehicle)}</div><div class="field"><strong>Pagamento</strong>${escapeQuote(q.payment)}</div><div class="field"><strong>Urgente</strong>${escapeQuote(q.urgent)}</div><div class="field"><strong>Agendamento</strong>${escapeQuote(q.scheduled)}</div></div></div><div class="section"><h2>Resumo da rota</h2><div class="route"><div><strong>Coleta</strong>${escapeQuote(q.origin)}</div><div><strong>Entrega</strong>${escapeQuote(q.destination)}</div></div><div class="summary"><div><strong>Distância</strong><br>${escapeQuote(q.distance)}</div><div><strong>Peso</strong><br>${escapeQuote(q.weight)}</div><div><strong>Paradas</strong><br><ul>${stops}</ul></div></div></div><div class="section money"><h2>Valor da ordem de serviço</h2><div class="total">${escapeQuote(q.total)}</div><div class="muted">O valor final será confirmado pela RODRIGO MOTOBOY antes da coleta.</div></div><div class="section"><h2>Condições comerciais</h2><div class="muted">Esta Ordem de Serviço registra a solicitação e o valor calculado para a corrida. É válida para Pix, cartão, dinheiro e faturamento. O faturamento é exclusivo para clientes fixos, mediante cadastro e aprovação comercial prévia. O valor final pode ser confirmado antes da coleta. Mercadorias devem estar embaladas e identificadas pelo contratante.${q.paymentNote ? '<br><br><strong>Condição de pagamento selecionada:</strong> ' + escapeQuote(q.paymentNote) : ''}</div></div><div class="footer">RODRIGO MOTOBOY · (11) 92139-8732 · marques.dev01@outlook.com</div></main><script>window.onload=function(){window.print()}<\/script></body></html>`);
+      @page{size:A4;margin:14mm}*{box-sizing:border-box}body{margin:0;background:#f5f8fa;color:#19354e;font:14px Arial,sans-serif}main{max-width:800px;margin:auto;background:#fff;padding:34px;border:1px solid #d7e2e9;border-radius:14px}.head{display:flex;justify-content:space-between;gap:20px;border-bottom:4px solid #efb33f;padding-bottom:16px}.brand{font-size:24px;font-weight:800}.brand b{color:#112c46}.tag{font-size:11px;color:#1c4364;border-left:3px solid #17875f;padding-left:8px;font-weight:700;letter-spacing:1px;text-transform:uppercase;text-align:right}.muted{color:#5e7386;font-size:12px}.section{margin-top:18px;border:1px solid #d7e2e9;border-radius:10px;padding:15px}.section h2{margin:0 0 12px;color:#1c4364;font-size:12px;text-transform:uppercase;letter-spacing:1px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field strong{display:block;font-size:11px;color:#5e7386;text-transform:uppercase;margin-bottom:4px}.route-list{list-style:none;margin:0;padding:0}.route-step{display:grid;grid-template-columns:28px 1fr;gap:10px;position:relative;padding-bottom:12px;break-inside:avoid}.route-step:not(:last-child):after{content:"";position:absolute;left:13px;top:28px;bottom:0;width:2px;background:#d7e2e9}.step-marker{width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:#e9f3ee;color:#17875f;font-weight:700;font-size:12px}.route-step.finish .step-marker{background:#fff3d8;color:#8a5d0b}.step-kind{font-size:11px;text-transform:uppercase;color:#5e7386;margin-bottom:3px;font-weight:700}.step-address{font-size:13px;line-height:1.4;overflow-wrap:anywhere}.route-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:4px;border-top:1px solid #d7e2e9;padding-top:12px}.route-stat strong{display:block;font-size:11px;color:#5e7386;text-transform:uppercase;margin-bottom:4px}.money{background:#fff8e8;border-color:#efb33f}.total{font-size:24px;color:#112c46;font-weight:800}.footer{margin-top:22px;padding-top:12px;border-top:1px solid #d7e2e9;text-align:center;color:#17875f;font-weight:700;font-size:12px}@media print{body{background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}main{border:0;padding:0}}
+    </style></head><body><main><div class="head"><div><div class="brand"><b>RODRIGO</b> MOTOBOY</div><div class="muted">MOTO-FRETE E ENTREGAS RÁPIDAS</div></div><div><div class="tag">ORDEM DE SERVIÇO</div><div class="muted">${escapeQuote(q.number)}<br>Emissão: ${escapeQuote(q.date)}</div></div></div><div class="section"><h2>Dados do serviço</h2><div class="grid"><div class="field"><strong>Veículo</strong>${escapeQuote(q.vehicle)}</div><div class="field"><strong>Pagamento</strong>${escapeQuote(q.payment)}</div><div class="field"><strong>Urgente</strong>${escapeQuote(q.urgent)}</div><div class="field"><strong>Agendamento</strong>${escapeQuote(q.scheduled)}</div></div></div><div class="section"><h2>Sequência do trajeto</h2><ol class="route-list">${routeHtml}</ol><div class="route-summary"><div class="route-stat"><strong>Distância total</strong>${escapeQuote(q.distance)}</div><div class="route-stat"><strong>Peso</strong>${escapeQuote(q.weight)}</div><div class="route-stat"><strong>Paradas intermediárias</strong>${q.stops.length}</div></div></div><div class="section money"><h2>Valor da ordem de serviço</h2><div class="total">${escapeQuote(q.total)}</div><div class="muted">O valor final será confirmado pela RODRIGO MOTOBOY antes da coleta.</div></div><div class="section"><h2>Condições comerciais</h2><div class="muted">Esta Ordem de Serviço registra a solicitação e o valor calculado para a corrida. É válida para Pix, cartão, dinheiro e faturamento. O faturamento é exclusivo para clientes fixos, mediante cadastro e aprovação comercial prévia. O valor final pode ser confirmado antes da coleta. Mercadorias devem estar embaladas e identificadas pelo contratante.${q.paymentNote ? '<br><br><strong>Condição de pagamento selecionada:</strong> ' + escapeQuote(q.paymentNote) : ''}</div></div><div class="footer">RODRIGO MOTOBOY · (11) 92139-8732 · marques.dev01@outlook.com</div></main><script>window.onload=function(){window.print()}<\/script></body></html>`);
     printWindow.document.close();
     osGerada = true;
   }
