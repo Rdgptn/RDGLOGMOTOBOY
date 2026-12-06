@@ -33,17 +33,6 @@
   function setRates(r){ localStorage.setItem(STORAGE_KEY, JSON.stringify(r)); }
   function fmt(n){ return "R$ " + n.toFixed(2).replace(".", ","); }
 
-  function calcHaversineKm(lat1, lon1, lat2, lon2) {
-    var R = 6371;
-    var dLat = (lat2 - lat1) * Math.PI / 180;
-    var dLon = (lon2 - lon1) * Math.PI / 180;
-    var a = Math.sin(dLat/2) * Math.sin(dLat/2) +
-            Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-            Math.sin(dLon/2) * Math.sin(dLon/2);
-    var c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
-    return (R * c) * 1.3;
-  }
-
   var urgenteCb = document.getElementById('urgente');
   var agendadaCb = document.getElementById('agendada');
   var toggleUrgente = document.getElementById('toggle-urgente');
@@ -155,10 +144,16 @@
   }
 
   function setupAutocomplete(inputEl, suggestionsEl, wrapEl, key){
+    var searchVersion = 0;
     var doSearch = debounce(function(query){
+      var currentVersion = searchVersion;
       if(!query || query.length < 3){
         suggestionsEl.classList.remove('show');
         return;
+      }
+      var proximity = '-46.6333,-23.5505';
+      if(key !== 'origem' && locations.origem){
+        proximity = locations.origem.lng + ',' + locations.origem.lat;
       }
       var url = 'https://api.mapbox.com/geocoding/v5/mapbox.places/' + encodeURIComponent(query) + '.json'
         + '?access_token=' + MAPBOX_TOKEN
@@ -166,13 +161,18 @@
         + '&language=pt'
         + '&limit=5'
         + '&autocomplete=true'
-        + '&proximity=-46.6333,-23.5505'
+        + '&routing=true'
+        + '&proximity=' + encodeURIComponent(proximity)
         + '&bbox=-53.11,-25.31,-44.16,-19.78'
         + '&types=address,postcode,place,neighborhood,locality,poi';
-      fetch(url).then(function(r){ return r.json(); }).then(function(data){
+      fetch(url).then(function(r){
+        if(!r.ok) throw new Error('Falha na busca de endereço');
+        return r.json();
+      }).then(function(data){
+        if(currentVersion !== searchVersion || inputEl.value.trim() !== query) return;
         var feats = data.features || [];
         if(feats.length === 0){
-          suggestionsEl.innerHTML = '<div class="addr-empty">Nenhum endereço encontrado.</div>';
+          suggestionsEl.innerHTML = '<div class="addr-empty">Nenhum endereço encontrado. Confira o número e a cidade.</div>';
           suggestionsEl.classList.add('show');
           return;
         }
@@ -183,19 +183,28 @@
         Array.prototype.forEach.call(suggestionsEl.querySelectorAll('.addr-suggestion'), function(btn){
           btn.addEventListener('click', function(){
             var f = feats[parseInt(btn.getAttribute('data-idx'), 10)];
+            var routePoint = f.properties && f.properties.routable_points && f.properties.routable_points[0];
+            var coords = routePoint && routePoint.coordinates ? routePoint.coordinates : f.center;
+            if(!coords || !Number.isFinite(coords[0]) || !Number.isFinite(coords[1])){
+              showStatus('Não foi possível obter as coordenadas desse endereço. Escolha outra sugestão.', true);
+              return;
+            }
+            searchVersion++;
             inputEl.value = f.place_name;
-            locations[key] = { lng: f.center[0], lat: f.center[1], text: f.place_name };
+            locations[key] = { lng: coords[0], lat: coords[1], text: f.place_name };
             wrapEl.classList.add('has-coords');
             suggestionsEl.classList.remove('show');
           });
         });
       }).catch(function(){
-        suggestionsEl.innerHTML = '<div class="addr-empty">Digite o endereço completo com número e cidade.</div>';
+        if(currentVersion !== searchVersion || inputEl.value.trim() !== query) return;
+        suggestionsEl.innerHTML = '<div class="addr-empty">Não foi possível buscar endereços agora. Tente novamente.</div>';
         suggestionsEl.classList.add('show');
       });
     }, 300);
 
     inputEl.addEventListener('input', function(){
+      searchVersion++;
       delete locations[key];
       wrapEl.classList.remove('has-coords');
       doSearch(inputEl.value.trim());
@@ -286,7 +295,7 @@
 
     var veiculoLabel = currentMode === 'moto' ? 'Moto' : 'Carro';
     var rows = [];
-    rows.push('<div class="result-row"><span>Corrida ' + veiculoLabel + ' (' + km.toFixed(1).replace('.',',') + ' km)</span><span>' + fmt(subtotal) + '</span></div>');
+    rows.push('<div class="result-row"><span>Corrida ' + veiculoLabel + ' (' + km.toFixed(2).replace('.',',') + ' km)</span><span>' + fmt(subtotal) + '</span></div>');
     if(addPeso > 0) rows.push('<div class="result-row"><span>Peso excedente (' + (peso - rates.pesoLimite).toFixed(0) + ' kg acima de ' + rates.pesoLimite + ' kg)</span><span>' + fmt(addPeso) + '</span></div>');
     if(addParadas > 0) rows.push('<div class="result-row"><span>Paradas adicionais (' + stopKeys.length + ')</span><span>' + fmt(addParadas) + '</span></div>');
     if(addUrgente > 0) rows.push('<div class="result-row"><span>Entrega urgente</span><span>' + fmt(addUrgente) + '</span></div>');
@@ -314,7 +323,7 @@
       "Coleta: " + origText + "\n" +
       stopLines +
       "Entrega: " + destText + "\n" +
-      "Distância aproximada: " + km.toFixed(1).replace('.',',') + " km\n" +
+      "Distância calculada pela rota: " + km.toFixed(2).replace('.',',') + " km\n" +
       (currentMode === "moto" && peso > 0 ? "Peso: " + peso + " kg\n" : "") +
       "\n*VALORES*\n" +
       "Total estimado: " + fmt(total) + "\n" +
@@ -331,7 +340,7 @@
       origin: origText,
       destination: destText,
       stops: stopKeys.map(function(k, i){ return (i + 1) + '. ' + (locations[k] ? locations[k].text : 'Intermediária'); }),
-      distance: km.toFixed(1).replace('.', ',') + ' km',
+      distance: km.toFixed(2).replace('.', ',') + ' km',
       weight: currentMode === 'moto' ? (peso > 0 ? peso + ' kg' : 'Não informado') : 'Não aplicável para carro',
       urgent: urgenteCb.checked ? 'Sim' : 'Não',
       scheduled: agendadaCb.checked ? 'Sim' : 'Não',
@@ -341,10 +350,12 @@
 
   btnCalcular.addEventListener('click', function(){
     clearStatus();
+    resultEl.classList.remove('show');
+    window.rdgQuote = null;
+    osGerada = false;
 
     var origVal = document.getElementById('origem').value.trim();
     var destVal = document.getElementById('destino').value.trim();
-
     if(!origVal){
       showStatus('Por favor, preencha o endereço de coleta.', true);
       return;
@@ -353,43 +364,59 @@
       showStatus('Por favor, preencha o endereço de entrega.', true);
       return;
     }
-    setStep(3);
+    if(!MAPBOX_TOKEN){
+      showStatus('O serviço de rotas está indisponível no momento. Tente novamente mais tarde.', true);
+      return;
+    }
 
     var stopKeys = getStopKeys();
+    var coordsOrder = ['origem'].concat(stopKeys).concat(['destino']);
+    var missingCoords = coordsOrder.some(function(key){ return !locations[key]; });
+    if(missingCoords){
+      showStatus('Selecione uma sugestão da lista para cada endereço e parada. Assim o sistema usa as coordenadas corretas da rota.', true);
+      return;
+    }
 
+    setStep(3);
     btnCalcular.disabled = true;
     btnCalcular.innerHTML = 'Calculando rota... <span aria-hidden="true">◌</span>';
+    var routeSnapshot = {};
+    coordsOrder.forEach(function(k){
+      routeSnapshot[k] = { lng: locations[k].lng, lat: locations[k].lat, text: locations[k].text };
+    });
+    var coordsStr = coordsOrder.map(function(k){ return routeSnapshot[k].lng + ',' + routeSnapshot[k].lat; }).join(';');
+    var url = 'https://api.mapbox.com/directions/v5/mapbox/driving/' + coordsStr
+      + '?access_token=' + MAPBOX_TOKEN + '&overview=false&geometries=geojson';
 
-    if(locations.origem && locations.destino){
-      var coordsOrder = ['origem'].concat(stopKeys).concat(['destino']);
-      var coordsStr = coordsOrder.map(function(k){ return locations[k].lng + ',' + locations[k].lat; }).join(';');
-      var url = 'https://api.mapbox.com/directions/v5/mapbox/driving/' + coordsStr
-        + '?access_token=' + MAPBOX_TOKEN + '&overview=false&geometries=geojson';
-
-      fetch(url).then(function(r){ return r.json(); }).then(function(data){
-        btnCalcular.disabled = false;
-        btnCalcular.innerHTML = 'Calcular valor da corrida <span aria-hidden="true">→</span>';
-
-        if(data.routes && data.routes.length > 0){
-          var km = data.routes[0].distance / 1000;
-          processCalculation(km, stopKeys);
-        } else {
-          var kmHaversine = calcHaversineKm(locations.origem.lat, locations.origem.lng, locations.destino.lat, locations.destino.lng);
-          processCalculation(kmHaversine, stopKeys);
-        }
-      }).catch(function(){
-        btnCalcular.disabled = false;
-        btnCalcular.innerHTML = 'Calcular valor da corrida <span aria-hidden="true">→</span>';
-        var kmHaversine = calcHaversineKm(locations.origem.lat, locations.origem.lng, locations.destino.lat, locations.destino.lng);
-        processCalculation(kmHaversine, stopKeys);
-      });
-    } else {
-      setTimeout(function(){
-        btnCalcular.disabled = false;
-        btnCalcular.innerHTML = 'Calcular valor da corrida <span aria-hidden="true">→</span>';
-        processCalculation(12, stopKeys);
-      }, 500);
+    function restoreCalculateButton(){
+      btnCalcular.disabled = false;
+      btnCalcular.innerHTML = 'Calcular valor da corrida <span aria-hidden="true">→</span>';
     }
+
+    fetch(url).then(function(r){
+      if(!r.ok) throw new Error('Falha ao consultar a rota');
+      return r.json();
+    }).then(function(data){
+      restoreCalculateButton();
+      var sameAddresses = coordsOrder.every(function(k){
+        var current = locations[k];
+        var snapshot = routeSnapshot[k];
+        return current && current.lng === snapshot.lng && current.lat === snapshot.lat && current.text === snapshot.text;
+      });
+      if(!sameAddresses){
+        showStatus('Um endereço mudou durante o cálculo. Calcule novamente para usar a rota atual.', true);
+        return;
+      }
+      var route = data.routes && data.routes[0];
+      if(!route || !Number.isFinite(route.distance) || route.distance <= 0){
+        showStatus('O Mapbox não encontrou uma rota válida. Confira os endereços e tente novamente; nenhum valor por distância foi estimado.', true);
+        return;
+      }
+      processCalculation(route.distance / 1000, stopKeys);
+    }).catch(function(){
+      restoreCalculateButton();
+      showStatus('Não foi possível calcular a rota pelo Mapbox. Confira os endereços ou tente novamente; o site não usará distância em linha reta.', true);
+    });
   });
 
 
@@ -404,9 +431,9 @@
     var stops = q.stops.length ? q.stops.map(function(s){ return '<li>' + escapeQuote(s) + '</li>'; }).join('') : '<li>Nenhuma</li>';
     var printWindow = window.open('', '_blank', 'width=900,height=1000');
     if(!printWindow){ alert('Permita pop-ups para gerar o formulário em PDF.'); return; }
-    printWindow.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Orçamento ${escapeQuote(q.number)} — RDGLOGEXPRESS</title><style>
-      @page{size:A4;margin:14mm}*{box-sizing:border-box}body{margin:0;background:#f5f8fb;color:#17324d;font:14px Arial,sans-serif}main{max-width:800px;margin:auto;background:#fff;padding:34px;border:1px solid #d7e2e9;border-radius:14px}.head{display:flex;justify-content:space-between;gap:20px;border-bottom:4px solid #d8870b;padding-bottom:16px}.brand{font-size:24px;font-weight:800}.brand b{color:#d8870b}.tag{font-size:11px;color:#d8870b;font-weight:700;letter-spacing:1px;text-transform:uppercase;text-align:right}.muted{color:#5e7386;font-size:12px}.section{margin-top:18px;border:1px solid #d7e2e9;border-radius:10px;padding:15px}.section h2{margin:0 0 12px;color:#d8870b;font-size:12px;text-transform:uppercase;letter-spacing:1px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field strong{display:block;font-size:11px;color:#5e7386;text-transform:uppercase;margin-bottom:4px}.route{display:grid;grid-template-columns:1fr 1fr;gap:16px}.route strong{display:block;color:#5e7386;font-size:11px;text-transform:uppercase;margin-bottom:5px}.summary{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}.money{background:#fff3d6;border-color:#d8870b}.total{font-size:24px;color:#b86b00;font-weight:800}.footer{margin-top:22px;padding-top:12px;border-top:1px solid #d7e2e9;text-align:center;color:#168b62;font-weight:700;font-size:12px}ul{margin:6px 0 0;padding-left:18px}@media print{body{background:#fff}main{border:0;padding:0}}
-    </style></head><body><main><div class="head"><div><div class="brand"><b>RDGLOG</b>EXPRESS</div><div class="muted">LOGÍSTICA E ENTREGAS RÁPIDAS</div></div><div><div class="tag">ORDEM DE SERVIÇO</div><div class="muted">${escapeQuote(q.number)}<br>Emissão: ${escapeQuote(q.date)}</div></div></div><div class="section"><h2>Dados do serviço</h2><div class="grid"><div class="field"><strong>Veículo</strong>${escapeQuote(q.vehicle)}</div><div class="field"><strong>Pagamento</strong>${escapeQuote(q.payment)}</div><div class="field"><strong>Urgente</strong>${escapeQuote(q.urgent)}</div><div class="field"><strong>Agendamento</strong>${escapeQuote(q.scheduled)}</div></div></div><div class="section"><h2>Resumo da rota</h2><div class="route"><div><strong>Coleta</strong>${escapeQuote(q.origin)}</div><div><strong>Entrega</strong>${escapeQuote(q.destination)}</div></div><div class="summary"><div><strong>Distância</strong><br>${escapeQuote(q.distance)}</div><div><strong>Peso</strong><br>${escapeQuote(q.weight)}</div><div><strong>Paradas</strong><br><ul>${stops}</ul></div></div></div><div class="section money"><h2>Valor da ordem de serviço</h2><div class="total">${escapeQuote(q.total)}</div><div class="muted">O valor final será confirmado pela RDGLOGEXPRESS antes da coleta.</div></div><div class="section"><h2>Condições comerciais</h2><div class="muted">Esta Ordem de Serviço registra a solicitação e o valor calculado para a corrida. É válida para Pix, cartão, dinheiro e faturamento. O faturamento é exclusivo para clientes fixos, mediante cadastro e aprovação comercial prévia. O valor final pode ser confirmado antes da coleta. Mercadorias devem estar embaladas e identificadas pelo contratante.${q.paymentNote ? '<br><br><strong>Condição de pagamento selecionada:</strong> ' + escapeQuote(q.paymentNote) : ''}</div></div><div class="footer">RDGLOGEXPRESS · (11) 92139-8732 · marques.dev01@outlook.com</div></main><script>window.onload=function(){window.print()}<\/script></body></html>`);
+    printWindow.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Ordem de Serviço ${escapeQuote(q.number)} — RODRIGO MOTOBOY</title><style>
+      @page{size:A4;margin:14mm}*{box-sizing:border-box}body{margin:0;background:#f5f8fa;color:#19354e;font:14px Arial,sans-serif}main{max-width:800px;margin:auto;background:#fff;padding:34px;border:1px solid #d7e2e9;border-radius:14px}.head{display:flex;justify-content:space-between;gap:20px;border-bottom:4px solid #efb33f;padding-bottom:16px}.brand{font-size:24px;font-weight:800}.brand b{color:#112c46}.tag{font-size:11px;color:#1c4364;border-left:3px solid #17875f;padding-left:8px;font-weight:700;letter-spacing:1px;text-transform:uppercase;text-align:right}.muted{color:#5e7386;font-size:12px}.section{margin-top:18px;border:1px solid #d7e2e9;border-radius:10px;padding:15px}.section h2{margin:0 0 12px;color:#1c4364;font-size:12px;text-transform:uppercase;letter-spacing:1px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field strong{display:block;font-size:11px;color:#5e7386;text-transform:uppercase;margin-bottom:4px}.route{display:grid;grid-template-columns:1fr 1fr;gap:16px}.route strong{display:block;color:#5e7386;font-size:11px;text-transform:uppercase;margin-bottom:5px}.summary{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}.money{background:#fff8e8;border-color:#efb33f}.total{font-size:24px;color:#112c46;font-weight:800}.footer{margin-top:22px;padding-top:12px;border-top:1px solid #d7e2e9;text-align:center;color:#17875f;font-weight:700;font-size:12px}ul{margin:6px 0 0;padding-left:18px}@media print{body{background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}main{border:0;padding:0}}
+    </style></head><body><main><div class="head"><div><div class="brand"><b>RODRIGO</b> MOTOBOY</div><div class="muted">MOTO-FRETE E ENTREGAS RÁPIDAS</div></div><div><div class="tag">ORDEM DE SERVIÇO</div><div class="muted">${escapeQuote(q.number)}<br>Emissão: ${escapeQuote(q.date)}</div></div></div><div class="section"><h2>Dados do serviço</h2><div class="grid"><div class="field"><strong>Veículo</strong>${escapeQuote(q.vehicle)}</div><div class="field"><strong>Pagamento</strong>${escapeQuote(q.payment)}</div><div class="field"><strong>Urgente</strong>${escapeQuote(q.urgent)}</div><div class="field"><strong>Agendamento</strong>${escapeQuote(q.scheduled)}</div></div></div><div class="section"><h2>Resumo da rota</h2><div class="route"><div><strong>Coleta</strong>${escapeQuote(q.origin)}</div><div><strong>Entrega</strong>${escapeQuote(q.destination)}</div></div><div class="summary"><div><strong>Distância</strong><br>${escapeQuote(q.distance)}</div><div><strong>Peso</strong><br>${escapeQuote(q.weight)}</div><div><strong>Paradas</strong><br><ul>${stops}</ul></div></div></div><div class="section money"><h2>Valor da ordem de serviço</h2><div class="total">${escapeQuote(q.total)}</div><div class="muted">O valor final será confirmado pela RODRIGO MOTOBOY antes da coleta.</div></div><div class="section"><h2>Condições comerciais</h2><div class="muted">Esta Ordem de Serviço registra a solicitação e o valor calculado para a corrida. É válida para Pix, cartão, dinheiro e faturamento. O faturamento é exclusivo para clientes fixos, mediante cadastro e aprovação comercial prévia. O valor final pode ser confirmado antes da coleta. Mercadorias devem estar embaladas e identificadas pelo contratante.${q.paymentNote ? '<br><br><strong>Condição de pagamento selecionada:</strong> ' + escapeQuote(q.paymentNote) : ''}</div></div><div class="footer">RODRIGO MOTOBOY · (11) 92139-8732 · marques.dev01@outlook.com</div></main><script>window.onload=function(){window.print()}<\/script></body></html>`);
     printWindow.document.close();
     osGerada = true;
   }
