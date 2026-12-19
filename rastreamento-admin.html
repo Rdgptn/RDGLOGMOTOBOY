@@ -24,7 +24,7 @@
     <section class="tracking-intro">
       <span class="label">OPERAÇÃO · GPS</span>
       <h1 class="display">Painel de <em>rastreamento</em></h1>
-      <p>Crie a corrida, inicie o compartilhamento pelo Traccar e envie ao cliente um link individual para acompanhar a entrega.</p>
+      <p>Inicie o compartilhamento no Glympse, registre a entrega e prepare uma mensagem individual para enviar pelo WhatsApp.</p>
     </section>
 
     <section class="tracking-card" id="tracking-auth-card" aria-labelledby="auth-title">
@@ -52,26 +52,27 @@
         <article class="metric-card"><span>Aguardando início</span><strong id="metric-created">0</strong></article>
         <article class="metric-card"><span>Finalizadas</span><strong id="metric-completed">0</strong></article>
         <article class="metric-card"><span>Canceladas</span><strong id="metric-cancelled">0</strong></article>
-        <article class="metric-card"><span>GPS com posição recente</span><strong id="metric-gps">0</strong></article>
+        <article class="metric-card"><span>Em andamento com link Glympse</span><strong id="metric-glympse">0</strong></article>
       </section>
 
       <div class="tracking-columns">
         <section class="tracking-card" aria-labelledby="new-delivery-title">
-          <div class="tracking-card-heading"><div><span class="label">NOVA CORRIDA</span><h2 id="new-delivery-title">Preparar link do cliente</h2></div><span class="step-number">01</span></div>
+          <div class="tracking-card-heading"><div><span class="label">NOVA CORRIDA</span><h2 id="new-delivery-title">Preparar entrega e WhatsApp</h2></div><span class="step-number">01</span></div>
+          <p class="muted">Primeiro, inicie o compartilhamento no app Glympse do celular. Depois cole aqui o link que o app gerou.</p>
           <form id="delivery-form" class="tracking-form">
             <label>Nome do cliente<input id="customer-name" type="text" required maxlength="120" placeholder="Nome para identificar a entrega"></label>
-            <label>WhatsApp do cliente<input id="customer-phone" type="tel" autocomplete="tel" required placeholder="5511999999999"></label>
+            <label>WhatsApp do cliente<input id="customer-phone" type="tel" autocomplete="tel" required placeholder="DDD + número (ex.: 11999999999)"><small>O painel acrescenta o código do Brasil (55) se você não informar.</small></label>
+            <label>Link ativo do Glympse<input id="glympse-url" type="url" inputmode="url" autocomplete="url" required placeholder="https://glympse.com/..."><small>Use o link individual gerado no app. O painel não gera o link nem encerra o GPS no Glympse.</small></label>
             <label>Endereço de coleta<input id="delivery-origin" type="text" autocomplete="street-address" placeholder="Rua, número e cidade"></label>
             <label>Endereço de entrega<input id="delivery-destination" type="text" required placeholder="Rua, número e cidade"></label>
             <label>Descrição da entrega<input id="delivery-description" type="text" maxlength="300" placeholder="Ex.: documentos, pacote"></label>
-            <label>Observações<textarea id="delivery-notes" rows="3" maxlength="1000" placeholder="Instruções importantes (somente painel)" ></textarea></label>
+            <label>Observações<textarea id="delivery-notes" rows="3" maxlength="1000" placeholder="Instruções importantes (somente painel)"></textarea></label>
             <label>Data e horário previsto<input id="delivery-date" type="datetime-local"></label>
-            <label>Identificador do dispositivo no Traccar<input id="traccar-device-id" type="text" required placeholder="Exatamente o identificador configurado no Traccar"><small>Use o mesmo identificador configurado no Traccar Client e cadastrado no servidor.</small></label>
-            <button class="btn btn-primary" id="create-delivery-button" type="submit">Criar corrida e gerar link</button>
+            <button class="btn btn-primary" id="create-delivery-button" type="submit">Registrar entrega e preparar WhatsApp</button>
           </form>
           <p class="tracking-message" id="delivery-message" role="status" aria-live="polite"></p>
           <div id="created-delivery" class="created-delivery is-hidden"></div>
-          <div class="traccar-notice"><strong>Antes de iniciar:</strong> o Traccar Client precisa estar configurado para enviar a posição ao servidor Traccar. A corrida só mostrará movimento depois que o servidor estiver encaminhando posições para o backend seguro do site.</div>
+          <div class="traccar-notice"><strong>Importante:</strong> mantenha o compartilhamento do Glympse ativo ao abrir o Waze. Ao finalizar ou cancelar a corrida neste painel, também encerre o compartilhamento manualmente no app Glympse. O link gratuito é temporário (até 12 horas).</div>
         </section>
 
         <section class="tracking-card" aria-labelledby="active-title">
@@ -91,7 +92,7 @@
         <div id="delivery-history" class="delivery-list"><p class="muted">Carregando histórico…</p></div>
       </section>
     </section>
-    <footer class="tracking-footer">© 2026 RODRIGO MOTOBOY · Localização compartilhada somente durante a corrida ativa.</footer>
+    <footer class="tracking-footer">© 2026 RODRIGO MOTOBOY · O link do Glympse deve ser encerrado no próprio aplicativo.</footer>
   </main>
 
   <script src="assets/js/config.js"></script>
