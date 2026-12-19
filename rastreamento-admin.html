@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b4e9b">
+  <title>Painel de Rastreamento — RODRIGO MOTOBOY</title>
+  <link rel="icon" type="image/png" href="assets/images/rdglogexpress-logo.png">
+  <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <link href="assets/css/styles.css" rel="stylesheet">
+  <link href="assets/css/layout.css" rel="stylesheet">
+  <link href="assets/css/tracking-admin.css" rel="stylesheet">
+</head>
+<body class="tracking-admin-page">
+  <header class="tracking-header">
+    <a class="tracking-brand" href="./" aria-label="Voltar ao site RODRIGO MOTOBOY">
+      <img src="assets/images/rdglogexpress-logo.png" alt="Logotipo RODRIGO MOTOBOY">
+      <span><strong>RODRIGO MOTOBOY</strong><small>Painel de Rastreamento</small></span>
+    </a>
+    <a class="btn btn-ghost btn-sm" href="./">Voltar ao site</a>
+  </header>
+
+  <main class="tracking-admin-main">
+    <section class="tracking-intro">
+      <span class="label">OPERAÇÃO · GPS</span>
+      <h1 class="display">Painel de <em>rastreamento</em></h1>
+      <p>Crie a corrida, inicie o compartilhamento pelo Traccar e envie ao cliente um link individual para acompanhar a entrega.</p>
+    </section>
+
+    <section class="tracking-card" id="tracking-auth-card" aria-labelledby="auth-title">
+      <div class="tracking-card-heading">
+        <div><span class="label">ACESSO RESTRITO</span><h2 id="auth-title">Entre com o mesmo acesso do ADM</h2></div>
+        <span class="auth-lock" aria-hidden="true">●</span>
+      </div>
+      <p class="muted">Este painel é separado do painel de tarifas, mas usa a mesma conta administrativa do Supabase.</p>
+      <form id="tracking-login-form" class="tracking-form" autocomplete="on">
+        <label>E-mail do administrador<input id="login-email" type="email" autocomplete="username" required placeholder="seu@email.com"></label>
+        <label>Senha<input id="login-password" type="password" autocomplete="current-password" required placeholder="Sua senha do ADM"></label>
+        <button class="btn btn-primary" type="submit" id="login-button">Entrar no rastreamento</button>
+      </form>
+      <p class="tracking-message" id="login-message" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="tracking-workspace is-hidden" id="tracking-workspace">
+      <div class="tracking-toolbar">
+        <div><span class="label">SESSÃO ADMINISTRATIVA</span><strong id="session-email"></strong></div>
+        <button class="btn btn-ghost btn-sm" id="logout-button" type="button">Sair</button>
+      </div>
+
+      <section class="dashboard-metrics" aria-label="Indicadores de entregas">
+        <article class="metric-card"><span>Em andamento</span><strong id="metric-active">0</strong></article>
+        <article class="metric-card"><span>Aguardando início</span><strong id="metric-created">0</strong></article>
+        <article class="metric-card"><span>Finalizadas</span><strong id="metric-completed">0</strong></article>
+        <article class="metric-card"><span>Canceladas</span><strong id="metric-cancelled">0</strong></article>
+        <article class="metric-card"><span>GPS com posição recente</span><strong id="metric-gps">0</strong></article>
+      </section>
+
+      <div class="tracking-columns">
+        <section class="tracking-card" aria-labelledby="new-delivery-title">
+          <div class="tracking-card-heading"><div><span class="label">NOVA CORRIDA</span><h2 id="new-delivery-title">Preparar link do cliente</h2></div><span class="step-number">01</span></div>
+          <form id="delivery-form" class="tracking-form">
+            <label>Nome do cliente<input id="customer-name" type="text" required maxlength="120" placeholder="Nome para identificar a entrega"></label>
+            <label>WhatsApp do cliente<input id="customer-phone" type="tel" autocomplete="tel" required placeholder="5511999999999"></label>
+            <label>Endereço de coleta<input id="delivery-origin" type="text" autocomplete="street-address" placeholder="Rua, número e cidade"></label>
+            <label>Endereço de entrega<input id="delivery-destination" type="text" required placeholder="Rua, número e cidade"></label>
+            <label>Descrição da entrega<input id="delivery-description" type="text" maxlength="300" placeholder="Ex.: documentos, pacote"></label>
+            <label>Observações<textarea id="delivery-notes" rows="3" maxlength="1000" placeholder="Instruções importantes (somente painel)" ></textarea></label>
+            <label>Data e horário previsto<input id="delivery-date" type="datetime-local"></label>
+            <label>Identificador do dispositivo no Traccar<input id="traccar-device-id" type="text" required placeholder="Exatamente o identificador configurado no Traccar"><small>Use o mesmo identificador configurado no Traccar Client e cadastrado no servidor.</small></label>
+            <button class="btn btn-primary" id="create-delivery-button" type="submit">Criar corrida e gerar link</button>
+          </form>
+          <p class="tracking-message" id="delivery-message" role="status" aria-live="polite"></p>
+          <div id="created-delivery" class="created-delivery is-hidden"></div>
+          <div class="traccar-notice"><strong>Antes de iniciar:</strong> o Traccar Client precisa estar configurado para enviar a posição ao servidor Traccar. A corrida só mostrará movimento depois que o servidor estiver encaminhando posições para o backend seguro do site.</div>
+        </section>
+
+        <section class="tracking-card" aria-labelledby="active-title">
+          <div class="tracking-card-heading"><div><span class="label">CONTROLE</span><h2 id="active-title">Corridas recentes</h2></div><button class="btn btn-ghost btn-sm" id="refresh-deliveries" type="button">Atualizar</button></div>
+          <div class="delivery-filters">
+            <label>Status<select id="filter-status"><option value="all">Todos</option><option value="created">Aguardando início</option><option value="active">Em deslocamento</option><option value="completed">Finalizada</option><option value="cancelled">Cancelada</option></select></label>
+            <label>Desde<input id="filter-from" type="date"></label>
+            <label>Até<input id="filter-to" type="date"></label>
+          </div>
+          <div id="delivery-list" class="delivery-list"><p class="muted">Carregando corridas…</p></div>
+          <p class="tracking-message" id="list-message" role="status" aria-live="polite"></p>
+        </section>
+      </div>
+
+      <section class="tracking-card history-card" aria-labelledby="history-title">
+        <div class="tracking-card-heading"><div><span class="label">AUDITORIA</span><h2 id="history-title">Histórico recente de status</h2></div></div>
+        <div id="delivery-history" class="delivery-list"><p class="muted">Carregando histórico…</p></div>
+      </section>
+    </section>
+    <footer class="tracking-footer">© 2026 RODRIGO MOTOBOY · Localização compartilhada somente durante a corrida ativa.</footer>
+  </main>
+
+  <script src="assets/js/config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="assets/js/supabase-client.js"></script>
+  <script src="assets/js/tracking-admin-panel.js"></script>
+</body>
+</html>

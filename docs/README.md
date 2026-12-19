@@ -43,3 +43,8 @@ python3 -m http.server 8000
 Depois acesse `http://localhost:8000`.
 
 > A senha administrativa continua configurada em `assets/js/config.js`. Por segurança, em produção a autenticação deve ser movida para um servidor; qualquer senha em JavaScript do navegador pode ser visualizada por quem acessar o site.
+
+
+## Rastreamento integrado ao Traccar
+
+O painel independente está em `rastreamento-admin.html`. Antes de usar em produção, aplique `supabase/traccar-integration.sql`, publique a Edge Function `supabase/functions/traccar-position` e configure o servidor Traccar e o Android conforme [`docs/TRACCAR-SETUP.md`](TRACCAR-SETUP.md). A integração não recebe nem simula posições até esses serviços serem configurados e testados.

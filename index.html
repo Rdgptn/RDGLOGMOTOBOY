@@ -185,6 +185,7 @@
 <div class="foot-bottom">
 <span>© 2026 RODRIGO MOTOBOY — Entregas Rápidas em Qualquer Lugar</span>
 <button class="btn-text admin-mobile-access" id="admin-mobile-access" type="button">Acesso administrativo</button>
+<a class="btn-text" href="rastreamento-admin.html">Painel de Rastreamento</a>
 </div>
 </footer>
 <a aria-label="WhatsApp" class="float-wa" href="https://wa.me/5511921398732" rel="noopener" target="_blank">
@@ -374,20 +375,8 @@
 </div>
 <div class="admin-section tracking-admin-section">
 <p class="sub">Rastreamento de entrega</p>
-<p class="internal-note">Crie um link individual para o cliente acompanhar a entrega. O envio continua sendo feito pelo seu WhatsApp normal.</p>
-<div class="admin-grid">
-<div class="field"><label for="tracking-phone">Número do cliente</label><input id="tracking-phone" type="tel" placeholder="5511999999999" autocomplete="tel"/></div>
-<div class="field"><label for="tracking-origin">Endereço de coleta</label><input id="tracking-origin" type="text" placeholder="Rua, número e cidade"/></div>
-<div class="field"><label for="tracking-destination">Endereço de entrega</label><input id="tracking-destination" type="text" placeholder="Rua, número e cidade"/></div>
-</div>
-<div class="modal-actions">
-<button class="btn btn-primary btn-sm" id="tracking-create-btn" type="button">Gerar link de rastreamento</button>
-</div>
-<div class="tracking-result" id="tracking-result" aria-live="polite"></div>
-<div class="tracking-controls is-hidden" id="tracking-controls">
-<button class="btn btn-primary btn-sm" id="tracking-start-btn" type="button">Iniciar rastreamento</button>
-<button class="btn btn-ghost btn-sm" id="tracking-stop-btn" type="button">Encerrar entrega</button>
-</div>
+<p class="internal-note">O gerenciamento de corridas foi movido para um painel próprio e protegido pela mesma conta administrativa.</p>
+<a class="btn btn-primary btn-sm" href="rastreamento-admin.html">Abrir Painel de Rastreamento →</a>
 </div>
 <div class="modal-actions">
 <button class="btn btn-primary btn-sm" id="admin-save-btn">Salvar Tarifas</button>
@@ -408,5 +397,5 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="assets/js/supabase-client.js"></script>
 <script src="assets/js/app.js?v=cachefix-20261206-1843"></script>
-<script src="assets/js/admin-tracking.js"></script>
+
 </body></html>
