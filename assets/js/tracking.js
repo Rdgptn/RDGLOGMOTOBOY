@@ -15,6 +15,7 @@
     detailsEl.innerHTML = '<strong>Destino:</strong> ' + escapeHtml(data.destination || 'Informado pelo cliente');
     if(!data.lat || !data.lng){ updatedEl.textContent = 'A localização aparecerá assim que o rastreamento for iniciado.'; return; }
     if(!map){
+      document.getElementById('map').innerHTML = '';
       map = L.map('map', {zoomControl:true}).setView([data.lat, data.lng], 15);
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19, attribution:'© OpenStreetMap'}).addTo(map);
       marker = L.marker([data.lat, data.lng]).addTo(map);
