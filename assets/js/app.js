@@ -1,6 +1,6 @@
 (function(){
   var RDG = window.RDG_CONFIG || {};
-  var ADMIN_PASSWORD = RDG.ADMIN_PASSWORD || "rdg2026";
+  var API_BASE_URL = String(RDG.API_BASE_URL || '').replace(/\/$/, '');
   var WHATSAPP_NUMBER = RDG.WHATSAPP_NUMBER || "5511921398732";
   var STORAGE_KEY = "rdg_rates_v6";
   var INTERNAL_KEY = "rdg_internal_v1";
@@ -547,8 +547,18 @@
   overlay.addEventListener('click', function(e){ if(e.target === overlay) closeModal(); });
 
   document.getElementById('admin-login-btn').addEventListener('click', function(){
-    if(passInput.value === ADMIN_PASSWORD){ loginView.style.display='none'; ratesView.style.display='block'; fillRatesForm(); }
-    else { errorMsg.textContent='Senha incorreta.'; errorMsg.classList.add('show'); }
+    var email = document.getElementById('admin-email').value.trim();
+    var password = passInput.value;
+    if(!window.RDG_SUPABASE){
+      errorMsg.textContent='Supabase não configurado.';
+      errorMsg.classList.add('show');
+      return;
+    }
+    window.RDG_SUPABASE.auth.signInWithPassword({email:email, password:password}).then(function(result){
+      if(result.error) throw result.error;
+      loginView.style.display='none'; ratesView.style.display='block'; fillRatesForm();
+      document.dispatchEvent(new CustomEvent('rdg:admin-authenticated'));
+    }).catch(function(error){ errorMsg.textContent=error.message || 'Não foi possível entrar no painel.'; errorMsg.classList.add('show'); });
   });
 
   document.getElementById('admin-save-btn').addEventListener('click', function(){

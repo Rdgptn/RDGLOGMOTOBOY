@@ -200,6 +200,10 @@
 </div>
 <p class="sub">Acesso exclusivo para configuração de tarifas.</p>
 <div class="field">
+<label for="admin-email">E-mail do administrador</label>
+<input id="admin-email" autocomplete="username" placeholder="seu@email.com" type="email"/>
+</div>
+<div class="field">
 <label for="admin-pass">Senha de acesso</label>
 <input id="admin-pass" placeholder="••••••••" type="password"/>
 </div>
@@ -368,6 +372,23 @@
 <button class="btn btn-ghost btn-sm" id="simular-btn" type="button">Calcular repasse</button>
 <div class="sim-result" id="sim-result"></div>
 </div>
+<div class="admin-section tracking-admin-section">
+<p class="sub">Rastreamento de entrega</p>
+<p class="internal-note">Crie um link individual para o cliente acompanhar a entrega. O envio continua sendo feito pelo seu WhatsApp normal.</p>
+<div class="admin-grid">
+<div class="field"><label for="tracking-phone">Número do cliente</label><input id="tracking-phone" type="tel" placeholder="5511999999999" autocomplete="tel"/></div>
+<div class="field"><label for="tracking-origin">Endereço de coleta</label><input id="tracking-origin" type="text" placeholder="Rua, número e cidade"/></div>
+<div class="field"><label for="tracking-destination">Endereço de entrega</label><input id="tracking-destination" type="text" placeholder="Rua, número e cidade"/></div>
+</div>
+<div class="modal-actions">
+<button class="btn btn-primary btn-sm" id="tracking-create-btn" type="button">Gerar link de rastreamento</button>
+</div>
+<div class="tracking-result" id="tracking-result" aria-live="polite"></div>
+<div class="tracking-controls is-hidden" id="tracking-controls">
+<button class="btn btn-primary btn-sm" id="tracking-start-btn" type="button">Iniciar rastreamento</button>
+<button class="btn btn-ghost btn-sm" id="tracking-stop-btn" type="button">Encerrar entrega</button>
+</div>
+</div>
 <div class="modal-actions">
 <button class="btn btn-primary btn-sm" id="admin-save-btn">Salvar Tarifas</button>
 <button class="btn-text" id="admin-restore-btn">Restaurar Padrão</button>
@@ -384,5 +405,8 @@
 
 <script src="assets/js/menu.js"></script>
 <script src="assets/js/config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="assets/js/supabase-client.js"></script>
 <script src="assets/js/app.js?v=cachefix-20261206-1843"></script>
+<script src="assets/js/admin-tracking.js"></script>
 </body></html>

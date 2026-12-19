@@ -32,3 +32,6 @@ body { padding-left:0; }
   .os-workspace > header .nav { padding:0 16px; }
   .os-content > footer { max-width:none; }
 }
+
+/* Rastreamento administrativo */
+.tracking-admin-section{border-top:1px solid rgba(16,40,76,.14);margin-top:1.2rem;padding-top:1.2rem}.tracking-result{display:none;margin-top:1rem;padding:.85rem 1rem;border:1px solid rgba(16,40,76,.15);border-radius:10px;line-height:1.6;word-break:break-word}.tracking-result.show{display:block}.tracking-result.error{display:block;color:#a72828;border-color:#e6b5b5}.tracking-result a{color:#0b4e9b}.tracking-controls{display:flex;gap:.6rem;flex-wrap:wrap;margin-top:.8rem}.tracking-controls.is-hidden{display:none}

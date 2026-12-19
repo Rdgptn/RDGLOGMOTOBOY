@@ -1,7 +1,9 @@
 /* Configurações editáveis da operação.
    Altere este arquivo para mudar contatos, senha do painel e tarifas padrão. */
 window.RDG_CONFIG = {
-  ADMIN_PASSWORD: "rdg2026",
+  API_BASE_URL: "",
+  SUPABASE_URL: "https://euxmigzppsgrsyyklkvr.supabase.co",
+  SUPABASE_PUBLISHABLE_KEY: "sb_publishable_K6axSrgKmcbgnipZ5JlujA_GixQ3dVO",
   WHATSAPP_NUMBER: "5511921398732",
   MAPBOX_TOKEN: "pk.eyJ1Ijoicm9vZHJpZ29tYXJxdWVzIiwiYSI6ImNtdDN2aWFmNzBhcW8yd29kNjVuaWI2OXAifQ.ZpyJwxiXMqE0PaNPzJtBNA",
   DEFAULT_RATES: {
@@ -59,4 +61,3 @@ window.RDG_CONFIG = {
   }
 }
 };
-
