@@ -21,7 +21,7 @@
         carro: Object.assign({}, DEFAULT_RATES.carro, parsed.carro),
         urgente: (typeof parsed.urgente === 'number') ? parsed.urgente : DEFAULT_RATES.urgente,
         agendada: (typeof parsed.agendada === 'number') ? parsed.agendada : DEFAULT_RATES.agendada,
-        parada: (typeof parsed.parada === 'number' && parsed.parada !== 10) ? parsed.parada : DEFAULT_RATES.parada,
+        parada: (typeof parsed.parada === 'number') ? parsed.parada : DEFAULT_RATES.parada,
         pagamento: Object.assign({}, DEFAULT_RATES.pagamento, parsed.pagamento),
         repasse: Object.assign({}, DEFAULT_RATES.repasse, parsed.repasse),
         margemMinima: typeof parsed.margemMinima === "number" ? parsed.margemMinima : DEFAULT_RATES.margemMinima,
@@ -50,6 +50,35 @@
   var pesoNoteCarro = document.getElementById('peso-note-carro');
   var paymentInputs = document.querySelectorAll('input[name=pagamento]');
   var paymentExtraNote = document.getElementById('payment-extra-note');
+
+  function applyPublicRates(publicRates){
+    if(!publicRates || typeof publicRates !== 'object') return;
+    var current = getRates();
+    ['moto','carro'].forEach(function(kind){
+      if(publicRates[kind] && typeof publicRates[kind] === 'object'){
+        current[kind] = Object.assign({}, current[kind], publicRates[kind]);
+      }
+    });
+    ['urgente','agendada','parada'].forEach(function(key){
+      if(typeof publicRates[key] === 'number') current[key] = publicRates[key];
+    });
+    if(publicRates.pagamento && typeof publicRates.pagamento === 'object'){
+      current.pagamento = Object.assign({}, current.pagamento, publicRates.pagamento);
+    }
+    setRates(current);
+  }
+
+  // A tabela administrativa nunca é acessível anonimamente; a RPC expõe somente preços.
+  var publicRatesPromise = (function(){
+    if(!window.RDG_SUPABASE) return Promise.resolve();
+    btnCalcular.disabled = true;
+    return window.RDG_SUPABASE.rpc('get_delivery_rates').then(function(result){
+      if(result.error) throw result.error;
+      if(result.data) applyPublicRates(result.data);
+    }).catch(function(error){
+      console.warn('Não foi possível carregar as taxas persistidas do Supabase.', error);
+    }).then(function(){ btnCalcular.disabled = false; });
+  })();
 
   function getPaymentMethod(){
     var selected = document.querySelector('input[name=pagamento]:checked');
@@ -556,12 +585,28 @@
     }
     window.RDG_SUPABASE.auth.signInWithPassword({email:email, password:password}).then(function(result){
       if(result.error) throw result.error;
-      loginView.style.display='none'; ratesView.style.display='block'; fillRatesForm();
-      document.dispatchEvent(new CustomEvent('rdg:admin-authenticated'));
+      return window.RDG_SUPABASE.from('delivery_rates').select('rates').eq('id', 'default').maybeSingle().then(function(settings){
+        if(settings.error) throw settings.error;
+        if(settings.data && settings.data.rates){
+          setRates(settings.data.rates);
+          loginView.style.display='none'; ratesView.style.display='block'; fillRatesForm();
+          document.dispatchEvent(new CustomEvent('rdg:admin-authenticated'));
+          return;
+        }
+        // Migração recém-instalada: sem registro, semeia o que este admin já usava localmente.
+        var firstRates = getRates();
+        return window.RDG_SUPABASE.from('delivery_rates').upsert({id:'default', rates:firstRates}, {onConflict:'id'}).then(function(seed){
+          if(seed.error) throw seed.error;
+          setRates(firstRates);
+          loginView.style.display='none'; ratesView.style.display='block'; fillRatesForm();
+          document.dispatchEvent(new CustomEvent('rdg:admin-authenticated'));
+        });
+      });
     }).catch(function(error){ errorMsg.textContent=error.message || 'Não foi possível entrar no painel.'; errorMsg.classList.add('show'); });
   });
 
   document.getElementById('admin-save-btn').addEventListener('click', function(){
+    var currentRates = getRates();
     var r = {
       moto: {
         faixa1AteKm: parseFloat(document.getElementById('r-moto-faixa1-ate').value) || DEFAULT_RATES.moto.faixa1AteKm,
@@ -593,22 +638,44 @@
         faturadoMulta: parseFloat(document.getElementById('r-faturado-multa').value) || 0,
         parceladoPct: parseFloat(document.getElementById('r-parcelado-pct').value) || 0,
         parceladoObs: document.getElementById('r-parcelado-obs').value.trim()
-      }
+      },
+      repasse: {
+        moto: [0,1,2,3,4,5].map(function(i){ return parseFloat(document.getElementById('rep-moto-'+i).value) || 0; }),
+        carro: [0,1,2,3,4,5].map(function(i){ return parseFloat(document.getElementById('rep-carro-'+i).value) || 0; })
+      },
+      margemMinima: parseFloat(document.getElementById('margem-minima').value) || 0,
+      whatsappAlertas: currentRates.whatsappAlertas,
+      whatsappAdmin: currentRates.whatsappAdmin
     };
-    setRates(r);
-    updatePaymentNote();
-    savedMsg.textContent='Configurações salvas neste navegador! ✓';
+    var saveButton = document.getElementById('admin-save-btn');
+    saveButton.disabled = true;
+    savedMsg.textContent='Salvando no Supabase…';
     savedMsg.classList.add('show');
-    setTimeout(function(){savedMsg.classList.remove('show');},2500);
-    setTimeout(function(){ savedMsg.classList.remove('show'); }, 2000);
+    window.RDG_SUPABASE.from('delivery_rates').upsert({id:'default', rates:r, updated_at:new Date().toISOString()}, {onConflict:'id'}).then(function(result){
+      if(result.error) throw result.error;
+      setRates(r);
+      updatePaymentNote();
+      savedMsg.textContent='Tarifas salvas no Supabase. ✓';
+      setTimeout(function(){savedMsg.classList.remove('show');},2500);
+    }).catch(function(error){
+      savedMsg.textContent='Falha ao salvar no Supabase: ' + (error.message || 'confira se a migração SQL foi aplicada.');
+      savedMsg.classList.add('show');
+    }).then(function(){ saveButton.disabled = false; });
   });
 
   document.getElementById('admin-restore-btn').addEventListener('click', function(){
-    setRates(DEFAULT_RATES);
-    fillRatesForm();
-    updatePaymentNote();
-    savedMsg.classList.add('show');
-    setTimeout(function(){ savedMsg.classList.remove('show'); }, 2000);
+    window.RDG_SUPABASE.from('delivery_rates').upsert({id:'default', rates:DEFAULT_RATES, updated_at:new Date().toISOString()}, {onConflict:'id'}).then(function(result){
+      if(result.error) throw result.error;
+      setRates(DEFAULT_RATES);
+      fillRatesForm();
+      updatePaymentNote();
+      savedMsg.textContent='Valores padrão salvos no Supabase.';
+      savedMsg.classList.add('show');
+      setTimeout(function(){ savedMsg.classList.remove('show'); }, 2000);
+    }).catch(function(error){
+      savedMsg.textContent='Falha ao restaurar no Supabase: ' + (error.message || 'confira se a migração SQL foi aplicada.');
+      savedMsg.classList.add('show');
+    });
   });
 
   document.getElementById('simular-btn').addEventListener('click', function(){
